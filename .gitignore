@@ -1,0 +1,13 @@
+# Node / API
+api/node_modules/
+api/.env
+*.log
+
+# Editors / OS
+.vscode/
+.idea/
+.vs/
+.DS_Store
+Thumbs.db
+
+# Flutter app has its own app/.gitignore
