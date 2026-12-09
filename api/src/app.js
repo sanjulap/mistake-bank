@@ -16,6 +16,8 @@ app.get('/api/v1/health', (req, res) => {
 });
 
 app.use('/api/v1/auth', require('./routes/auth.routes'));
+app.use('/api/v1/subjects', require('./routes/subject.routes'));
+app.use('/api/v1/topics', require('./routes/topic.routes'));
 
 app.use(notFound);
 app.use(errorHandler);
