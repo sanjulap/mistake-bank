@@ -1,5 +1,5 @@
 // Loads environment variables once and exposes them as a typed config object.
-require('dotenv').config();
+require('dotenv').config({ quiet: true });
 
 const required = ['MONGODB_URI', 'JWT_SECRET'];
 for (const key of required) {

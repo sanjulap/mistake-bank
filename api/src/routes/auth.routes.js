@@ -19,6 +19,7 @@ router.post(
     passwordRule()
       .isLength({ min: 8 })
       .withMessage('Password must be at least 8 characters')
+      .bail()
       .matches(/\d/)
       .withMessage('Password must contain a number'),
   ],
