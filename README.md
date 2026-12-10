@@ -21,6 +21,13 @@ npm run dev              # http://localhost:3000/api/v1/health
 ```
 Requires MongoDB running locally (or a MongoDB Atlas URI in `.env`).
 
+### API tests
+```bash
+cd api
+npm test
+```
+Integration tests (Node.js built-in test runner) covering auth, subjects, topics, mistakes, reviews and sync. They run against a separate database, `mistake_bank_test` by default (override with `MONGODB_TEST_URI`), which is created and dropped on every run. The tests refuse to run if the database name does not end in `_test`.
+
 ### App
 ```bash
 cd app
