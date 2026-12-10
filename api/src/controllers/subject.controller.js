@@ -1,5 +1,7 @@
 const Subject = require('../models/Subject');
 const Topic = require('../models/Topic');
+const Mistake = require('../models/Mistake');
+const ReviewAttempt = require('../models/ReviewAttempt');
 const ApiError = require('../utils/ApiError');
 const { pick, createForUser, findOwned, updateWithVersion, softDelete } = require('../utils/syncCrud');
 
@@ -45,13 +47,17 @@ async function update(req, res) {
 }
 
 // DELETE /subjects/:id?version=N
-// Soft-deletes the subject and all its topics. (Mistakes are added to the cascade when that model exists.)
+// Soft-deletes the subject and everything under it: topics, mistakes and their reviews.
 async function remove(req, res) {
   const doc = await softDelete(Subject, req.userId, req.params.id, req.query.version);
-  await Topic.updateMany(
-    { userId: req.userId, subjectId: doc.id, isDeleted: false },
-    { $set: { isDeleted: true }, $inc: { version: 1 } },
-  );
+  const tombstone = { $set: { isDeleted: true }, $inc: { version: 1 } };
+  const owned = { userId: req.userId, isDeleted: false };
+
+  const mistakeIds = await Mistake.find({ ...owned, subjectId: doc.id }).distinct('_id');
+  await Topic.updateMany({ ...owned, subjectId: doc.id }, tombstone);
+  await Mistake.updateMany({ ...owned, subjectId: doc.id }, tombstone);
+  await ReviewAttempt.updateMany({ ...owned, mistakeId: { $in: mistakeIds } }, tombstone);
+
   res.json({ data: doc });
 }
 
