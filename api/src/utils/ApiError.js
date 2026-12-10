@@ -20,6 +20,11 @@ class ApiError extends Error {
   static conflict(message, details) {
     return new ApiError(409, 'CONFLICT', message, details);
   }
+  // Also 409, but a different code so the app can tell "name already used"
+  // apart from "edited on another device".
+  static duplicate(message) {
+    return new ApiError(409, 'DUPLICATE', message);
+  }
 }
 
 module.exports = ApiError;

@@ -5,7 +5,8 @@
   "main": "src/server.js",
   "scripts": {
     "start": "node src/server.js",
-    "dev": "nodemon src/server.js"
+    "dev": "nodemon src/server.js",
+    "test": "node --test --test-concurrency=1 --test-reporter=spec \"tests/**/*.test.js\""
   },
   "author": "Sanjula Premasiri",
   "license": "ISC",
