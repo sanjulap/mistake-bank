@@ -1,5 +1,6 @@
 const Subject = require('../models/Subject');
 const Topic = require('../models/Topic');
+const Mistake = require('../models/Mistake');
 const ApiError = require('../utils/ApiError');
 const { pick, createForUser, findOwned, updateWithVersion, softDelete } = require('../utils/syncCrud');
 
@@ -52,8 +53,13 @@ async function update(req, res) {
 }
 
 // DELETE /topics/:id?version=N
+// The topic's mistakes are kept (they still belong to the subject); they just lose the topic.
 async function remove(req, res) {
   const doc = await softDelete(Topic, req.userId, req.params.id, req.query.version);
+  await Mistake.updateMany(
+    { userId: req.userId, topicId: doc.id, isDeleted: false },
+    { $set: { topicId: null } },
+  );
   res.json({ data: doc });
 }
 
