@@ -9,7 +9,7 @@ const router = express.Router();
 router.use(requireAuth);
 
 const subjectRules = () => [
-  body('name').isString().trim().isLength({ min: 2, max: 40 }).withMessage('Name must be 2-40 characters'),
+  body('name', 'Name must be 2-40 characters').isString().bail().trim().isLength({ min: 2, max: 40 }),
   body('colorHex')
     .optional()
     .matches(/^#[0-9A-Fa-f]{6}$/)

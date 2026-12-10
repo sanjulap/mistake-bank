@@ -10,7 +10,7 @@ router.use(requireAuth);
 
 const topicRules = () => [
   body('subjectId').isUUID().withMessage('subjectId must be a valid UUID'),
-  body('name').isString().trim().isLength({ min: 1, max: 60 }).withMessage('Name must be 1-60 characters'),
+  body('name', 'Name must be 1-60 characters').isString().bail().trim().isLength({ min: 1, max: 60 }),
 ];
 
 router.get(
