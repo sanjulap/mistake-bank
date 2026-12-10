@@ -20,6 +20,7 @@ app.use('/api/v1/subjects', require('./routes/subject.routes'));
 app.use('/api/v1/topics', require('./routes/topic.routes'));
 app.use('/api/v1/mistakes', require('./routes/mistake.routes'));
 app.use('/api/v1/reviews', require('./routes/review.routes'));
+app.use('/api/v1/sync', require('./routes/sync.routes'));
 
 app.use(notFound);
 app.use(errorHandler);
