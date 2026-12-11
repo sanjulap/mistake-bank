@@ -4,6 +4,8 @@ import 'package:provider/provider.dart';
 import '../../core/network/api_client.dart';
 import '../../services/connectivity_service.dart';
 import '../../viewmodels/auth_viewmodel.dart';
+import 'mistake_list_screen.dart';
+import 'subjects_screen.dart';
 
 class HomeShell extends StatefulWidget {
   const HomeShell({super.key});
@@ -27,8 +29,8 @@ class _HomeShellState extends State<HomeShell> {
   Widget build(BuildContext context) {
     final pages = [
       const _PlaceholderPage(title: 'Home', icon: Icons.dashboard_outlined),
-      const _PlaceholderPage(title: 'Mistakes', icon: Icons.list_alt_outlined),
-      const _PlaceholderPage(title: 'Subjects', icon: Icons.folder_outlined),
+      const MistakeListScreen(),
+      const SubjectsScreen(),
       const _PlaceholderPage(title: 'Insights', icon: Icons.insights_outlined),
       const _SettingsPage(),
     ];
