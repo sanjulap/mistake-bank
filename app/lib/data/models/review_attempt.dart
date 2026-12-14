@@ -72,6 +72,14 @@ class ReviewAttempt {
   final DateTime updatedAt;
   final bool isDirty;
 
+  /// Body of POST /mistakes/:mistakeId/reviews. The server works out the new box itself.
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'mistakeId': mistakeId,
+        'result': result.name,
+        'reviewedAt': dateToJson(reviewedAt),
+      };
+
   Map<String, Object?> toMap() => {
         'id': id,
         'mistakeId': mistakeId,
