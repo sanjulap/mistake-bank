@@ -6,6 +6,7 @@ import '../../core/utils/formatters.dart';
 import '../../services/connectivity_service.dart';
 import '../../services/sync_service.dart';
 import '../../viewmodels/auth_viewmodel.dart';
+import 'dashboard_screen.dart';
 import 'mistake_list_screen.dart';
 import 'subjects_screen.dart';
 import 'sync_issues_screen.dart';
@@ -52,7 +53,7 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
   @override
   Widget build(BuildContext context) {
     final pages = [
-      const _PlaceholderPage(title: 'Home', icon: Icons.dashboard_outlined),
+      DashboardScreen(onSeeAllMistakes: () => setState(() => _index = 1)),
       const MistakeListScreen(),
       const SubjectsScreen(),
       const _PlaceholderPage(title: 'Insights', icon: Icons.insights_outlined),
