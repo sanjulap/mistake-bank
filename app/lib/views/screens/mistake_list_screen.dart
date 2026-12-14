@@ -6,10 +6,12 @@ import '../../data/models/enums.dart';
 import '../../data/models/mistake_query.dart';
 import '../../data/repositories/mistake_repository.dart';
 import '../../data/repositories/subject_repository.dart';
+import '../../services/sync_service.dart';
 import '../../viewmodels/mistake_list_viewmodel.dart';
 import '../widgets/empty_state_view.dart';
 import '../widgets/mistake_card.dart';
 import '../widgets/mistake_type_style.dart';
+import '../widgets/sync_status_button.dart';
 import 'mistake_detail_screen.dart';
 import 'mistake_form_screen.dart';
 
@@ -78,6 +80,7 @@ class _MistakeListViewState extends State<_MistakeListView> {
               for (final s in MistakeSort.values) CheckedPopupMenuItem(value: s, checked: s == vm.query.sort, child: Text(s.label)),
             ],
           ),
+          if (!widget.isScoped) const SyncStatusButton(),
         ],
       ),
       floatingActionButton: vm.hasSubjects
@@ -156,19 +159,22 @@ class _MistakeListViewState extends State<_MistakeListView> {
             );
     }
 
-    return ListView.separated(
-      padding: const EdgeInsets.fromLTRB(16, 4, 16, 96),
-      itemCount: vm.items.length,
-      separatorBuilder: (_, _) => const SizedBox(height: 10),
-      itemBuilder: (context, i) {
-        final item = vm.items[i];
-        return MistakeCard(
-          item: item,
-          onTap: () => Navigator.of(context).push(
-            MaterialPageRoute(builder: (_) => MistakeDetailScreen(mistakeId: item.mistake.id)),
-          ),
-        );
-      },
+    return RefreshIndicator(
+      onRefresh: () => context.read<SyncService>().syncNow(),
+      child: ListView.separated(
+        padding: const EdgeInsets.fromLTRB(16, 4, 16, 96),
+        itemCount: vm.items.length,
+        separatorBuilder: (_, _) => const SizedBox(height: 10),
+        itemBuilder: (context, i) {
+          final item = vm.items[i];
+          return MistakeCard(
+            item: item,
+            onTap: () => Navigator.of(context).push(
+              MaterialPageRoute(builder: (_) => MistakeDetailScreen(mistakeId: item.mistake.id)),
+            ),
+          );
+        },
+      ),
     );
   }
 }
