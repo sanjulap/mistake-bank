@@ -34,6 +34,9 @@ class FakeSyncApi implements SyncApi {
   Future<Map<String, dynamic>> fetch(String entity, String id) async => throw UnimplementedError();
 
   @override
+  Future<List<Map<String, dynamic>>> reviewsOf(String mistakeId) async => throw UnimplementedError();
+
+  @override
   Future<SyncChanges> changes(DateTime? since) async {
     pulls.add(since);
     if (pullError != null) throw pullError!;

@@ -140,7 +140,15 @@ class SyncService extends ChangeNotifier {
           sent++;
         } on AppException catch (e) {
           if (_stopsSync(e)) rethrow;
-          if (e.isConflict) {
+          final isReview = current.entity == OutboxEntity.review;
+          if (isReview && current.operation == OutboxOperation.create && e.statusCode == 404) {
+            // The mistake was deleted on the server, so the review has nothing to apply to.
+            await _repository.dropReview(current);
+            dropped++;
+          } else if (isReview && current.operation == OutboxOperation.delete && e.statusCode == 409) {
+            await _restoreReviews(current);
+            dropped++;
+          } else if (e.isConflict) {
             final kept = await _repository.recordConflict(current, e.serverCopy!);
             kept ? conflicts++ : dropped++;
           } else if (current.operation == OutboxOperation.delete && e.statusCode == 404) {
@@ -181,14 +189,31 @@ class SyncService extends ChangeNotifier {
     }
   }
 
+  /// An undo the server refused (reviewed again elsewhere): the server's reviews win.
+  Future<void> _restoreReviews(OutboxEntry entry) async {
+    final mistakeId = entry.payload?['mistakeId'] as String?;
+    Map<String, dynamic>? mistake;
+    var reviews = const <Map<String, dynamic>>[];
+    if (mistakeId != null) {
+      try {
+        mistake = await _api.fetch(OutboxEntity.mistake, mistakeId);
+        reviews = await _api.reviewsOf(mistakeId);
+      } on AppException catch (e) {
+        if (e.statusCode != 404) rethrow;
+        mistake = null;
+      }
+    }
+    await _repository.restoreReviews(entry, mistake, reviews);
+  }
+
   /// Errors that affect every request, not just this entry: stop and retry later.
   bool _stopsSync(AppException e) => e.isNetwork || e.isUnauthorized || (e.statusCode ?? 0) >= 500;
 
   String? _describe(int dropped) {
     if (dropped == 0) return null;
     return dropped == 1
-        ? '1 edit was discarded because the item was deleted on another device.'
-        : '$dropped edits were discarded because the items were deleted on another device.';
+        ? '1 change was discarded because the item was changed or deleted on another device.'
+        : '$dropped changes were discarded because the items were changed or deleted on another device.';
   }
 
   void _onLocalChange(String table) {

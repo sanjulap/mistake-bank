@@ -15,10 +15,13 @@ class SyncApi {
     OutboxEntity.mistake: '/mistakes',
   };
 
-  static bool canPush(String entity) => _paths.containsKey(entity);
+  static bool canPush(String entity) => _paths.containsKey(entity) || entity == OutboxEntity.review;
 
   /// Sends one outbox entry and returns the server's copy of the record.
+  /// For a review it returns `{review, mistake}`, the mistake with its new schedule.
   Future<Map<String, dynamic>> push(OutboxEntry entry) async {
+    if (entry.entity == OutboxEntity.review) return _pushReview(entry);
+
     final base = _paths[entry.entity];
     if (base == null) throw UnsupportedError('Cannot push ${entry.entity}');
 
@@ -32,6 +35,21 @@ class SyncApi {
       _ => throw UnsupportedError('Unknown operation ${entry.operation}'),
     };
     return _data(body);
+  }
+
+  Future<Map<String, dynamic>> _pushReview(OutboxEntry entry) async {
+    final dynamic body = switch (entry.operation) {
+      OutboxOperation.create => await _client.post('/mistakes/${entry.payload!['mistakeId']}/reviews', body: entry.payload),
+      OutboxOperation.delete => await _client.delete('/reviews/${entry.entityId}'),
+      _ => throw UnsupportedError('Reviews cannot be edited'),
+    };
+    return _data(body);
+  }
+
+  /// The reviews of a mistake that have not been undone, newest first.
+  Future<List<Map<String, dynamic>>> reviewsOf(String mistakeId) async {
+    final body = await _client.get('/mistakes/$mistakeId/reviews');
+    return ((body as Map)['data'] as List).map((e) => Map<String, dynamic>.from(e as Map)).toList();
   }
 
   Future<Map<String, dynamic>> fetch(String entity, String id) async {
