@@ -28,6 +28,7 @@ class OutboxEntry {
     required this.entityId,
     required this.operation,
     this.payload,
+    this.payloadJson,
     this.baseVersion,
     required this.createdAt,
     this.attempts = 0,
@@ -40,6 +41,7 @@ class OutboxEntry {
         entityId: map['entityId'] as String,
         operation: map['operation'] as String,
         payload: map['payload'] == null ? null : jsonDecode(map['payload'] as String) as Map<String, dynamic>,
+        payloadJson: map['payload'] as String?,
         baseVersion: map['baseVersion'] as int?,
         createdAt: DateTime.fromMillisecondsSinceEpoch(map['createdAt'] as int, isUtc: true),
         attempts: map['attempts'] as int,
@@ -51,10 +53,15 @@ class OutboxEntry {
   final String entityId;
   final String operation;
   final Map<String, dynamic>? payload;
+
+  /// The payload exactly as stored, used to tell whether it changed while a request was in flight.
+  final String? payloadJson;
   final int? baseVersion;
   final DateTime createdAt;
   final int attempts;
   final String? lastError;
+
+  bool get isFailed => lastError != null;
 }
 
 /// Queue of local writes waiting to be sent to the API.
@@ -82,9 +89,10 @@ class OutboxDao {
       (e) => e.operation == OutboxOperation.create || e.operation == OutboxOperation.update,
     );
     if (existing.isNotEmpty) {
+      // A new edit may fix whatever made the last attempt fail, so it is tried again.
       await db.update(
         _table,
-        {'payload': jsonEncode(payload)},
+        {'payload': jsonEncode(payload), 'lastError': null, 'attempts': 0},
         where: 'seq = ?',
         whereArgs: [existing.first.seq],
       );
@@ -95,6 +103,7 @@ class OutboxDao {
 
   /// Queues a delete. Returns true when the record was never sent to the
   /// server, in which case nothing is queued and the caller can remove it locally.
+  /// Deletes carry no base version: a delete wins over an edit made elsewhere.
   Future<bool> addDelete(DatabaseExecutor db, String entity, String id) async {
     final pending = await pendingFor(db, entity, id);
     final neverSent = pending.any((e) => e.operation == OutboxOperation.create);
@@ -138,6 +147,55 @@ class OutboxDao {
 
   Future<int> count(DatabaseExecutor db) async =>
       Sqflite.firstIntValue(await db.rawQuery('SELECT COUNT(*) FROM $_table')) ?? 0;
+
+  Future<int> failedCount(DatabaseExecutor db) async =>
+      Sqflite.firstIntValue(await db.rawQuery('SELECT COUNT(*) FROM $_table WHERE lastError IS NOT NULL')) ?? 0;
+
+  Future<int> sendableCount(DatabaseExecutor db) async =>
+      Sqflite.firstIntValue(await db.rawQuery('SELECT COUNT(*) FROM $_table WHERE lastError IS NULL')) ?? 0;
+
+  /// The oldest entry that has not failed, i.e. the next one to send.
+  Future<OutboxEntry?> nextSendable(DatabaseExecutor db) async {
+    final rows = await db.query(_table, where: 'lastError IS NULL', orderBy: 'seq', limit: 1);
+    return rows.isEmpty ? null : OutboxEntry.fromMap(rows.first);
+  }
+
+  Future<OutboxEntry?> bySeq(DatabaseExecutor db, int seq) async {
+    final rows = await db.query(_table, where: 'seq = ?', whereArgs: [seq], limit: 1);
+    return rows.isEmpty ? null : OutboxEntry.fromMap(rows.first);
+  }
+
+  Future<List<OutboxEntry>> failed(DatabaseExecutor db) async {
+    final rows = await db.query(_table, where: 'lastError IS NOT NULL', orderBy: 'seq');
+    return rows.map(OutboxEntry.fromMap).toList();
+  }
+
+  /// Ids of every record with a queued write, keyed by entity.
+  Future<Map<String, Set<String>>> pendingIds(DatabaseExecutor db) async {
+    final rows = await db.query(_table, columns: ['entity', 'entityId']);
+    final result = <String, Set<String>>{};
+    for (final r in rows) {
+      result.putIfAbsent(r['entity'] as String, () => <String>{}).add(r['entityId'] as String);
+    }
+    return result;
+  }
+
+  Future<void> remove(DatabaseExecutor db, int seq) => db.delete(_table, where: 'seq = ?', whereArgs: [seq]);
+
+  /// Turns an entry into an update of [version]. Used when the record was
+  /// edited while its previous write was in flight.
+  Future<void> rebase(DatabaseExecutor db, int seq, int version) => db.update(
+        _table,
+        {'operation': OutboxOperation.update, 'baseVersion': version},
+        where: 'seq = ?',
+        whereArgs: [seq],
+      );
+
+  Future<void> markFailed(DatabaseExecutor db, int seq, String message) =>
+      db.rawUpdate('UPDATE $_table SET lastError = ?, attempts = attempts + 1 WHERE seq = ?', [message, seq]);
+
+  Future<void> clearFailures(DatabaseExecutor db) =>
+      db.update(_table, {'lastError': null}, where: 'lastError IS NOT NULL');
 
   Future<void> _insert(
     DatabaseExecutor db,

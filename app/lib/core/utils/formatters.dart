@@ -45,3 +45,11 @@ String colorToHex(Color color) {
   final rgb = color.toARGB32() & 0xFFFFFF;
   return '#${rgb.toRadixString(16).padLeft(6, '0').toUpperCase()}';
 }
+
+String describeAgo(DateTime value, [DateTime? now]) {
+  final diff = (now ?? DateTime.now()).difference(value);
+  if (diff.inMinutes < 1) return 'just now';
+  if (diff.inMinutes < 60) return '${diff.inMinutes} min ago';
+  if (diff.inHours < 24) return diff.inHours == 1 ? '1 hour ago' : '${diff.inHours} hours ago';
+  return formatDateTime(value);
+}

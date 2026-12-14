@@ -4,8 +4,10 @@ import 'package:provider/provider.dart';
 import '../../core/utils/formatters.dart';
 import '../../data/models/subject_summary.dart';
 import '../../data/repositories/subject_repository.dart';
+import '../../services/sync_service.dart';
 import '../../viewmodels/subjects_viewmodel.dart';
 import '../widgets/empty_state_view.dart';
+import '../widgets/sync_status_button.dart';
 import 'subject_detail_screen.dart';
 import 'subject_form_sheet.dart';
 
@@ -29,7 +31,7 @@ class _SubjectsView extends StatelessWidget {
     final vm = context.watch<SubjectsViewModel>();
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Subjects')),
+      appBar: AppBar(title: const Text('Subjects'), actions: const [SyncStatusButton()]),
       floatingActionButton: vm.isEmpty
           ? null
           : FloatingActionButton.extended(
@@ -47,11 +49,14 @@ class _SubjectsView extends StatelessWidget {
                   actionLabel: 'Add subject',
                   onAction: () => showSubjectForm(context),
                 )
-              : ListView.separated(
-                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 96),
-                  itemCount: vm.subjects.length,
-                  separatorBuilder: (_, _) => const SizedBox(height: 12),
-                  itemBuilder: (context, i) => _SubjectCard(summary: vm.subjects[i]),
+              : RefreshIndicator(
+                  onRefresh: () => context.read<SyncService>().syncNow(),
+                  child: ListView.separated(
+                    padding: const EdgeInsets.fromLTRB(16, 8, 16, 96),
+                    itemCount: vm.subjects.length,
+                    separatorBuilder: (_, _) => const SizedBox(height: 12),
+                    itemBuilder: (context, i) => _SubjectCard(summary: vm.subjects[i]),
+                  ),
                 ),
     );
   }

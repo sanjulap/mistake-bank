@@ -5,11 +5,14 @@ import 'app.dart';
 import 'core/network/api_client.dart';
 import 'data/local/app_database.dart';
 import 'data/remote/auth_api.dart';
+import 'data/remote/sync_api.dart';
 import 'data/repositories/auth_repository.dart';
 import 'data/repositories/mistake_repository.dart';
 import 'data/repositories/subject_repository.dart';
+import 'data/repositories/sync_repository.dart';
 import 'services/change_bus.dart';
 import 'services/connectivity_service.dart';
+import 'services/sync_service.dart';
 import 'services/token_storage.dart';
 import 'viewmodels/auth_viewmodel.dart';
 
@@ -30,6 +33,14 @@ Future<void> main() async {
   final mistakeRepository = MistakeRepository(database: database, bus: changeBus);
   final connectivity = ConnectivityService();
   await connectivity.start();
+  final syncApi = SyncApi(apiClient);
+  final syncRepository = SyncRepository(database: database, bus: changeBus);
+  final syncService = SyncService(
+    repository: syncRepository,
+    api: syncApi,
+    bus: changeBus,
+    connectivity: connectivity,
+  );
 
   runApp(
     MultiProvider(
@@ -39,7 +50,11 @@ Future<void> main() async {
         Provider<AuthRepository>.value(value: authRepository),
         Provider<SubjectRepository>.value(value: subjectRepository),
         Provider<MistakeRepository>.value(value: mistakeRepository),
+        Provider<ChangeBus>.value(value: changeBus),
+        Provider<SyncApi>.value(value: syncApi),
+        Provider<SyncRepository>.value(value: syncRepository),
         ChangeNotifierProvider<ConnectivityService>.value(value: connectivity),
+        ChangeNotifierProvider<SyncService>.value(value: syncService),
         ChangeNotifierProvider<AuthViewModel>(create: (_) => AuthViewModel(authRepository)..init()),
       ],
       child: const MistakeBankApp(),
