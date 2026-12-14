@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../core/constants/srs.dart';
 import '../../core/utils/formatters.dart';
 import '../../data/models/enums.dart';
 import '../../data/models/mistake_views.dart';
+import '../../data/models/review_attempt.dart';
 import '../../data/repositories/mistake_repository.dart';
 import '../../viewmodels/mistake_detail_viewmodel.dart';
 import '../widgets/box_progress.dart';
@@ -174,9 +176,8 @@ class _MistakeDetailView extends StatelessWidget {
                           ReviewResult.missed => theme.colorScheme.error,
                         },
                       ),
-                      title: Text(r.result.label),
+                      title: Text('${r.result.label} · ${_describeOutcome(r)}'),
                       subtitle: Text(formatDateTime(r.reviewedAt)),
-                      trailing: Text('Box ${r.boxBefore + 1} → ${r.boxAfter + 1}'),
                     ),
                 ],
               ),
@@ -185,6 +186,19 @@ class _MistakeDetailView extends StatelessWidget {
       ),
     );
   }
+}
+
+/// What a review did to the schedule, e.g. "Up to box 3, next in 4 days".
+String _describeOutcome(ReviewAttempt r) {
+  if (r.statusAfter == MistakeStatus.mastered && r.statusBefore != MistakeStatus.mastered) return 'Mastered';
+  final box = r.boxAfter + 1;
+  final move = switch (r.boxAfter.compareTo(r.boxBefore)) {
+    > 0 => 'Up to box $box',
+    < 0 => 'Back to box $box',
+    _ => 'Stayed in box $box',
+  };
+  final days = Srs.intervalDays[r.boxAfter];
+  return '$move, next in ${days == 1 ? '1 day' : '$days days'}';
 }
 
 class _ScheduleCard extends StatelessWidget {

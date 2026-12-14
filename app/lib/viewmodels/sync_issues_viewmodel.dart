@@ -3,6 +3,7 @@ import '../data/local/outbox_dao.dart';
 import '../data/models/sync_models.dart';
 import '../data/remote/sync_api.dart';
 import '../data/repositories/mistake_repository.dart';
+import '../data/repositories/review_repository.dart';
 import '../data/repositories/subject_repository.dart';
 import '../data/repositories/sync_repository.dart';
 import '../services/change_bus.dart';
@@ -15,6 +16,7 @@ class SyncIssuesViewModel extends BaseViewModel {
     required this._api,
     required this._subjects,
     required this._mistakes,
+    required this._reviews,
     required this._sync,
     required ChangeBus bus,
   }) {
@@ -25,6 +27,7 @@ class SyncIssuesViewModel extends BaseViewModel {
   final SyncApi _api;
   final SubjectRepository _subjects;
   final MistakeRepository _mistakes;
+  final ReviewRepository _reviews;
   final SyncService _sync;
 
   List<SyncConflict> _conflicts = const [];
@@ -68,6 +71,10 @@ class SyncIssuesViewModel extends BaseViewModel {
         return;
       }
       try {
+        if (entry.entity == OutboxEntity.review) {
+          await _restoreReview(entry);
+          return;
+        }
         final server = await _api.fetch(entry.entity, entry.entityId);
         await _repository.replaceWithServer(entry.entity, entry.entityId, server);
       } on AppException catch (e) {
@@ -86,8 +93,29 @@ class SyncIssuesViewModel extends BaseViewModel {
         OutboxEntity.subject => _subjects.deleteSubject(entry.entityId),
         OutboxEntity.topic => _subjects.deleteTopic(entry.entityId),
         OutboxEntity.mistake => _mistakes.delete(entry.entityId),
+        OutboxEntity.review => _undoUnsentReview(entry),
         _ => _repository.removeEntry(entry),
       };
+
+  Future<void> _undoUnsentReview(OutboxEntry entry) async {
+    try {
+      await _reviews.undo(entry.entityId);
+    } on ReviewException {
+      await _repository.removeEntry(entry);
+    }
+  }
+
+  /// A refused undo is dropped by taking the review and schedule from the server.
+  Future<void> _restoreReview(OutboxEntry entry) async {
+    final mistakeId = entry.payload?['mistakeId'] as String;
+    try {
+      final mistake = await _api.fetch(OutboxEntity.mistake, mistakeId);
+      await _repository.restoreReviews(entry, mistake, await _api.reviewsOf(mistakeId));
+    } on AppException catch (e) {
+      if (e.statusCode != 404) rethrow;
+      await _repository.restoreReviews(entry, null, const []);
+    }
+  }
 
   Future<void> _withBusy(String key, Future<void> Function() action) async {
     _busy.add(key);

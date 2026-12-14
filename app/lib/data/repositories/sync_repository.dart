@@ -87,6 +87,7 @@ class SyncRepository {
 
   /// Applies the server's reply to a successful push of [sent].
   Future<void> markSent(OutboxEntry sent, Map<String, dynamic> server) async {
+    if (sent.entity == OutboxEntity.review) return _markReviewSent(sent, server);
     final spec = _spec(sent.entity);
 
     await _db.transaction((tx) async {
@@ -144,6 +145,100 @@ class SyncRepository {
     return kept;
   }
 
+  /// [server] is `{review, mistake}` for a create, or empty for an undo that was already applied.
+  Future<void> _markReviewSent(OutboxEntry sent, Map<String, dynamic> server) async {
+    await _db.transaction((tx) async {
+      final current = await _outbox.bySeq(tx, sent.seq);
+      if (current != null) await _outbox.remove(tx, sent.seq);
+
+      if (sent.operation == OutboxOperation.delete) {
+        await tx.delete(AppDatabase.reviews, where: 'id = ? AND isDeleted = 1', whereArgs: [sent.entityId]);
+      } else if (current == null) {
+        // Undone on this device while being sent: the server has the review
+        // now, so the undo has to be sent as well.
+        final exists = await _exists(tx, AppDatabase.reviews, sent.entityId);
+        final pending = await _outbox.pendingFor(tx, sent.entity, sent.entityId);
+        if (!exists && pending.isEmpty) {
+          await _outbox.addDelete(tx, sent.entity, sent.entityId, payload: {'mistakeId': sent.payload?['mistakeId']});
+        }
+        return;
+      } else if (server['review'] is Map) {
+        await tx.insert(
+          AppDatabase.reviews,
+          _spec(OutboxEntity.review).rowFromServer(Map<String, dynamic>.from(server['review'] as Map)),
+          conflictAlgorithm: ConflictAlgorithm.replace,
+        );
+      }
+
+      if (server['mistake'] is Map) {
+        await _applyReviewedMistake(tx, Map<String, dynamic>.from(server['mistake'] as Map));
+      }
+    });
+    _bus.notify(AppDatabase.reviews);
+    _bus.notify(AppDatabase.mistakes);
+  }
+
+  /// Saves the server's copy of a mistake after one of its reviews was sent.
+  /// While more reviews of it are queued, the local schedule is already ahead,
+  /// so it is left alone. With an edit queued, only the schedule is taken.
+  Future<void> _applyReviewedMistake(DatabaseExecutor tx, Map<String, dynamic> json) async {
+    final id = json['id'] as String;
+    if ((await _outbox.mistakesWithPendingReviews(tx)).contains(id)) return;
+    final local = await tx.query(AppDatabase.mistakes, columns: ['id'], where: 'id = ?', whereArgs: [id], limit: 1);
+    if (local.isEmpty) return;
+
+    final server = Mistake.fromJson(json);
+    final hasEdits = (await _outbox.pendingFor(tx, OutboxEntity.mistake, id)).isNotEmpty ||
+        ((await _conflictIds(tx))[OutboxEntity.mistake]?.contains(id) ?? false);
+    if (hasEdits) {
+      await tx.update(AppDatabase.mistakes, _schedule(server), where: 'id = ?', whereArgs: [id]);
+    } else {
+      await tx.insert(AppDatabase.mistakes, server.toMap(), conflictAlgorithm: ConflictAlgorithm.replace);
+    }
+  }
+
+  Map<String, Object?> _schedule(Mistake m) => {
+        'box': m.box,
+        'status': m.status.name,
+        'nextReviewAt': dateToMillis(m.nextReviewAt),
+        'lastReviewedAt': dateToMillis(m.lastReviewedAt),
+        'reviewCount': m.reviewCount,
+      };
+
+  /// Drops a review whose mistake no longer exists on the server.
+  Future<void> dropReview(OutboxEntry entry) async {
+    await _db.transaction((tx) async {
+      await _outbox.remove(tx, entry.seq);
+      await tx.delete(AppDatabase.reviews, where: 'id = ?', whereArgs: [entry.entityId]);
+    });
+    _bus.notify(AppDatabase.reviews);
+  }
+
+  /// The server refused an undo because the mistake was reviewed again on
+  /// another device. Its reviews and schedule are taken from the server.
+  /// A null [mistake] means it was deleted there.
+  Future<void> restoreReviews(OutboxEntry entry, Map<String, dynamic>? mistake, List<Map<String, dynamic>> reviews) async {
+    await _db.transaction((tx) async {
+      await _outbox.remove(tx, entry.seq);
+      if (mistake == null) {
+        await tx.delete(AppDatabase.reviews, where: 'id = ?', whereArgs: [entry.entityId]);
+        return;
+      }
+      final pending = (await _outbox.pendingIds(tx))[OutboxEntity.review] ?? const <String>{};
+      for (final json in reviews) {
+        if (pending.contains(json['id'])) continue;
+        await tx.insert(
+          AppDatabase.reviews,
+          _spec(OutboxEntity.review).rowFromServer(json),
+          conflictAlgorithm: ConflictAlgorithm.replace,
+        );
+      }
+      await _applyReviewedMistake(tx, mistake);
+    });
+    _bus.notify(AppDatabase.reviews);
+    _bus.notify(AppDatabase.mistakes);
+  }
+
   Future<void> markFailed(OutboxEntry entry, String message) async {
     await _outbox.markFailed(_db, entry.seq, message);
     _bus.notify(AppDatabase.outbox);
@@ -161,6 +256,7 @@ class SyncRepository {
     await _db.transaction((tx) async {
       final pending = await _outbox.pendingIds(tx);
       final conflicted = await _conflictIds(tx);
+      final reviewed = await _outbox.mistakesWithPendingReviews(tx);
 
       for (final MapEntry(key: entity, value: records) in changes.byEntity.entries) {
         final spec = _spec(entity);
@@ -187,6 +283,13 @@ class SyncRepository {
 
           if (deleted) {
             await tx.delete(spec.table, where: 'id = ?', whereArgs: [id]);
+          } else if (entity == OutboxEntity.mistake && reviewed.contains(id)) {
+            // Take edits made elsewhere but keep the schedule from the reviews
+            // still waiting to be sent; their reply brings the server's schedule.
+            final local = await tx.query(spec.table, where: 'id = ?', whereArgs: [id], limit: 1);
+            final row = spec.rowFromServer(json);
+            if (local.isNotEmpty) row.addAll(_schedule(Mistake.fromMap(local.first)));
+            await tx.insert(spec.table, row, conflictAlgorithm: ConflictAlgorithm.replace);
           } else {
             await tx.insert(spec.table, spec.rowFromServer(json), conflictAlgorithm: ConflictAlgorithm.replace);
           }
@@ -286,6 +389,14 @@ class SyncRepository {
     final entries = await _outbox.failed(_db);
     final result = <SyncIssue>[];
     for (final e in entries) {
+      if (e.entity == OutboxEntity.review) {
+        final mistakeId = e.payload?['mistakeId'] as String?;
+        final rows = mistakeId == null
+            ? const <Map<String, Object?>>[]
+            : await _db.query(AppDatabase.mistakes, columns: ['title'], where: 'id = ?', whereArgs: [mistakeId]);
+        result.add(SyncIssue(entry: e, title: rows.isEmpty ? '' : rows.first['title'] as String));
+        continue;
+      }
       final spec = _spec(e.entity);
       var title = (e.payload?[spec.titleField] ?? '').toString();
       if (title.isEmpty && spec.titleField != null) {

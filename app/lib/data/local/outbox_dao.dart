@@ -104,11 +104,12 @@ class OutboxDao {
   /// Queues a delete. Returns true when the record was never sent to the
   /// server, in which case nothing is queued and the caller can remove it locally.
   /// Deletes carry no base version: a delete wins over an edit made elsewhere.
-  Future<bool> addDelete(DatabaseExecutor db, String entity, String id) async {
+  /// A [payload] carries extra details the request needs (a review's mistakeId).
+  Future<bool> addDelete(DatabaseExecutor db, String entity, String id, {Map<String, dynamic>? payload}) async {
     final pending = await pendingFor(db, entity, id);
     final neverSent = pending.any((e) => e.operation == OutboxOperation.create);
     await discard(db, entity, [id]);
-    if (!neverSent) await _insert(db, entity, id, OutboxOperation.delete);
+    if (!neverSent) await _insert(db, entity, id, OutboxOperation.delete, payload: payload);
     return neverSent;
   }
 
@@ -178,6 +179,15 @@ class OutboxDao {
       result.putIfAbsent(r['entity'] as String, () => <String>{}).add(r['entityId'] as String);
     }
     return result;
+  }
+
+  /// Ids of mistakes that have a review or an undo waiting to be sent.
+  Future<Set<String>> mistakesWithPendingReviews(DatabaseExecutor db) async {
+    final rows = await db.query(_table, columns: ['payload'], where: 'entity = ?', whereArgs: [OutboxEntity.review]);
+    return {
+      for (final r in rows)
+        if (r['payload'] != null) (jsonDecode(r['payload'] as String) as Map<String, dynamic>)['mistakeId'] as String,
+    };
   }
 
   Future<void> remove(DatabaseExecutor db, int seq) => db.delete(_table, where: 'seq = ?', whereArgs: [seq]);

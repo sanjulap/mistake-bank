@@ -8,6 +8,8 @@ import 'data/remote/auth_api.dart';
 import 'data/remote/sync_api.dart';
 import 'data/repositories/auth_repository.dart';
 import 'data/repositories/mistake_repository.dart';
+import 'data/repositories/review_repository.dart';
+import 'data/repositories/stats_repository.dart';
 import 'data/repositories/subject_repository.dart';
 import 'data/repositories/sync_repository.dart';
 import 'services/change_bus.dart';
@@ -31,6 +33,8 @@ Future<void> main() async {
   final changeBus = ChangeBus();
   final subjectRepository = SubjectRepository(database: database, bus: changeBus);
   final mistakeRepository = MistakeRepository(database: database, bus: changeBus);
+  final reviewRepository = ReviewRepository(database: database, bus: changeBus);
+  final statsRepository = StatsRepository(database: database, bus: changeBus);
   final connectivity = ConnectivityService();
   await connectivity.start();
   final syncApi = SyncApi(apiClient);
@@ -50,6 +54,8 @@ Future<void> main() async {
         Provider<AuthRepository>.value(value: authRepository),
         Provider<SubjectRepository>.value(value: subjectRepository),
         Provider<MistakeRepository>.value(value: mistakeRepository),
+        Provider<ReviewRepository>.value(value: reviewRepository),
+        Provider<StatsRepository>.value(value: statsRepository),
         Provider<ChangeBus>.value(value: changeBus),
         Provider<SyncApi>.value(value: syncApi),
         Provider<SyncRepository>.value(value: syncRepository),

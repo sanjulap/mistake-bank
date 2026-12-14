@@ -5,6 +5,7 @@ import '../../data/local/outbox_dao.dart';
 import '../../data/models/sync_models.dart';
 import '../../data/remote/sync_api.dart';
 import '../../data/repositories/mistake_repository.dart';
+import '../../data/repositories/review_repository.dart';
 import '../../data/repositories/subject_repository.dart';
 import '../../data/repositories/sync_repository.dart';
 import '../../services/change_bus.dart';
@@ -25,6 +26,7 @@ class SyncIssuesScreen extends StatelessWidget {
         api: context.read<SyncApi>(),
         subjects: context.read<SubjectRepository>(),
         mistakes: context.read<MistakeRepository>(),
+        reviews: context.read<ReviewRepository>(),
         sync: context.read<SyncService>(),
         bus: context.read<ChangeBus>(),
       )..load(),
@@ -93,6 +95,7 @@ String _entityLabel(String entity) => switch (entity) {
       OutboxEntity.subject => 'Subject',
       OutboxEntity.topic => 'Topic',
       OutboxEntity.mistake => 'Mistake',
+      OutboxEntity.review => 'Review',
       _ => 'Item',
     };
 
@@ -181,8 +184,10 @@ class _IssueCard extends StatelessWidget {
       context,
       title: 'Discard this change?',
       message: isNew
-          ? 'This ${_entityLabel(issue.entry.entity).toLowerCase()} has never been saved on the server. '
-              'It will be removed from this device.'
+          ? issue.entry.entity == OutboxEntity.review
+              ? 'This review has never been saved on the server. It will be undone on this device.'
+              : 'This ${_entityLabel(issue.entry.entity).toLowerCase()} has never been saved on the server. '
+                  'It will be removed from this device.'
           : 'Your change will be undone and the server version restored.',
       confirmLabel: 'Discard',
     );
@@ -201,6 +206,7 @@ class _IssueCard extends StatelessWidget {
     final action = switch (entry.operation) {
       OutboxOperation.create => 'New',
       OutboxOperation.update => 'Edited',
+      _ when entry.entity == OutboxEntity.review => 'Undone',
       _ => 'Deleted',
     };
 
