@@ -28,6 +28,9 @@ class AuthApi {
     return User.fromJson(body['user'] as Map<String, dynamic>);
   }
 
+  /// A cheap request that starts the server if it is asleep.
+  Future<void> ping() => _client.get('/health');
+
   AuthResult _toResult(dynamic body) {
     final map = body as Map<String, dynamic>;
     return AuthResult(map['token'] as String, User.fromJson(map['user'] as Map<String, dynamic>));

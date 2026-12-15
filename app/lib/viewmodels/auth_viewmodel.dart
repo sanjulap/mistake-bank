@@ -1,4 +1,8 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
+
+import '../core/constants/api_config.dart';
 
 import '../core/errors/app_exception.dart';
 import '../data/models/user.dart';
@@ -16,12 +20,17 @@ class AuthViewModel extends ChangeNotifier {
   AuthStatus _status = AuthStatus.unknown;
   User? _user;
   bool _isBusy = false;
+  bool _isSlow = false;
+  Timer? _slowTimer;
   String? _errorMessage;
   Map<String, String> _fieldErrors = const {};
 
   AuthStatus get status => _status;
   User? get user => _user;
   bool get isBusy => _isBusy;
+
+  /// True while a login or register has been waiting longer than usual.
+  bool get isSlow => _isSlow;
   String? get errorMessage => _errorMessage;
 
   String? fieldError(String field) => _fieldErrors[field];
@@ -30,7 +39,11 @@ class AuthViewModel extends ChangeNotifier {
     _user = await _repository.restoreSession();
     _status = _user == null ? AuthStatus.unauthenticated : AuthStatus.authenticated;
     notifyListeners();
-    if (_user != null) _refreshProfile();
+    if (_user != null) {
+      _refreshProfile();
+    } else {
+      _repository.wakeServer();
+    }
   }
 
   Future<bool> login(String email, String password) =>
@@ -44,6 +57,7 @@ class AuthViewModel extends ChangeNotifier {
     _user = null;
     _status = AuthStatus.unauthenticated;
     notifyListeners();
+    _repository.wakeServer();
   }
 
   void clearErrors() {
@@ -58,6 +72,10 @@ class AuthViewModel extends ChangeNotifier {
     _errorMessage = null;
     _fieldErrors = const {};
     notifyListeners();
+    _slowTimer = Timer(ApiConfig.slowRequestHint, () {
+      _isSlow = true;
+      notifyListeners();
+    });
 
     try {
       _user = await action();
@@ -67,7 +85,9 @@ class AuthViewModel extends ChangeNotifier {
       _applyError(e);
       return false;
     } finally {
+      _slowTimer?.cancel();
       _isBusy = false;
+      _isSlow = false;
       notifyListeners();
     }
   }
@@ -88,6 +108,12 @@ class AuthViewModel extends ChangeNotifier {
       // Offline start keeps the saved session; a rejected token is handled by _handleSessionExpired.
       if (!e.isNetwork && !e.isUnauthorized) debugPrint('Profile refresh failed: $e');
     }
+  }
+
+  @override
+  void dispose() {
+    _slowTimer?.cancel();
+    super.dispose();
   }
 
   Future<void> _handleSessionExpired() async {

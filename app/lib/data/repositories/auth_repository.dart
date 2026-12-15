@@ -47,6 +47,12 @@ class AuthRepository {
     return user;
   }
 
+  /// Sends a health request without waiting for it, so a sleeping server starts
+  /// while the user is still typing on the login screen.
+  void wakeServer() {
+    _api.ping().catchError((Object _) {});
+  }
+
   Future<void> logout() async {
     await _tokenStorage.clear();
     await _database.clearAll();
