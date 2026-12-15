@@ -7,6 +7,7 @@ import '../widgets/app_logo.dart';
 import '../widgets/app_text_field.dart';
 import '../widgets/loading_button.dart';
 import '../widgets/message_banner.dart';
+import '../widgets/waking_server_hint.dart';
 import 'register_screen.dart';
 
 class LoginScreen extends StatefulWidget {
@@ -89,6 +90,10 @@ class _LoginScreenState extends State<LoginScreen> {
                       ),
                       const SizedBox(height: 24),
                       LoadingButton(label: 'Log in', isLoading: vm.isBusy, onPressed: _submit),
+                      if (vm.isSlow) ...[
+                        const SizedBox(height: 12),
+                        const WakingServerHint(),
+                      ],
                       const SizedBox(height: 12),
                       Row(
                         mainAxisAlignment: MainAxisAlignment.center,
