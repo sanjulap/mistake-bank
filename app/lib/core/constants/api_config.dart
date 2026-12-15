@@ -8,6 +8,10 @@ class ApiConfig {
     defaultValue: 'http://10.0.2.2:3000/api/v1',
   );
 
-  static const Duration connectTimeout = Duration(seconds: 8);
-  static const Duration receiveTimeout = Duration(seconds: 15);
+  // The hosted API sleeps when idle and can take up to a minute to answer the first request.
+  static const Duration connectTimeout = Duration(seconds: 20);
+  static const Duration receiveTimeout = Duration(seconds: 70);
+
+  /// How long a login or register waits before the UI says the server is waking up.
+  static const Duration slowRequestHint = Duration(seconds: 5);
 }
