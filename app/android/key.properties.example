@@ -1,0 +1,4 @@
+storeFile=C:/Users/<you>/keys/mistake-bank-release.jks
+storePassword=<keystore password>
+keyAlias=mistake-bank
+keyPassword=<key password>
