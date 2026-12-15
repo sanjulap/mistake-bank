@@ -7,6 +7,7 @@ import '../../services/connectivity_service.dart';
 import '../../services/sync_service.dart';
 import '../../viewmodels/auth_viewmodel.dart';
 import 'dashboard_screen.dart';
+import 'insights_screen.dart';
 import 'mistake_list_screen.dart';
 import 'subjects_screen.dart';
 import 'sync_issues_screen.dart';
@@ -56,7 +57,7 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
       DashboardScreen(onSeeAllMistakes: () => setState(() => _index = 1)),
       const MistakeListScreen(),
       const SubjectsScreen(),
-      const _PlaceholderPage(title: 'Insights', icon: Icons.insights_outlined),
+      const InsightsScreen(),
       const _SettingsPage(),
     ];
 
@@ -67,21 +68,6 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
         onDestinationSelected: (i) => setState(() => _index = i),
         destinations: _destinations,
       ),
-    );
-  }
-}
-
-class _PlaceholderPage extends StatelessWidget {
-  const _PlaceholderPage({required this.title, required this.icon});
-
-  final String title;
-  final IconData icon;
-
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: Text(title)),
-      body: Center(child: Icon(icon, size: 64, color: Theme.of(context).colorScheme.outline)),
     );
   }
 }
