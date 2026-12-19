@@ -14,51 +14,61 @@ class MistakeTypeSelector extends FormField<MistakeType> {
     super.validator,
     super.enabled,
   }) : super(
-          builder: (field) {
-            final theme = Theme.of(field.context);
-            return Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                LayoutBuilder(
-                  builder: (context, constraints) {
-                    const spacing = 8.0;
-                    final columns = constraints.maxWidth > 520 ? 3 : 2;
-                    final width = (constraints.maxWidth - spacing * (columns - 1)) / columns;
-                    return Wrap(
-                      spacing: spacing,
-                      runSpacing: spacing,
-                      children: [
-                        for (final type in MistakeType.values)
-                          SizedBox(
-                            width: width,
-                            child: _TypeTile(
-                              type: type,
-                              selected: field.value == type,
-                              hasError: field.hasError,
-                              onTap: field.widget.enabled
-                                  ? () {
-                                      field.didChange(type);
-                                      onChanged?.call(type);
-                                    }
-                                  : null,
-                            ),
-                          ),
-                      ],
-                    );
-                  },
-                ),
-                if (field.hasError)
-                  Padding(
-                    padding: const EdgeInsets.only(left: 12, top: 6),
-                    child: Text(
-                      field.errorText!,
-                      style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.error),
-                    ),
-                  ),
-              ],
-            );
-          },
-        );
+         builder: (field) {
+           final theme = Theme.of(field.context);
+           return Column(
+             crossAxisAlignment: CrossAxisAlignment.start,
+             children: [
+               LayoutBuilder(
+                 builder: (context, constraints) {
+                   const spacing = 8.0;
+                   final columns = constraints.maxWidth > 520 ? 3 : 2;
+                   const types = MistakeType.values;
+                   Widget tile(MistakeType type) => _TypeTile(
+                     type: type,
+                     selected: field.value == type,
+                     hasError: field.hasError,
+                     onTap: field.widget.enabled
+                         ? () {
+                             field.didChange(type);
+                             onChanged?.call(type);
+                           }
+                         : null,
+                   );
+                   // Rows instead of a Wrap, so the tiles in a row stretch to the tallest one.
+                   return Column(
+                     children: [
+                       for (var start = 0; start < types.length; start += columns)
+                         Padding(
+                           padding: EdgeInsets.only(top: start == 0 ? 0 : spacing),
+                           child: IntrinsicHeight(
+                             child: Row(
+                               crossAxisAlignment: CrossAxisAlignment.stretch,
+                               children: [
+                                 for (var i = start; i < start + columns; i++) ...[
+                                   if (i > start) const SizedBox(width: spacing),
+                                   Expanded(child: i < types.length ? tile(types[i]) : const SizedBox()),
+                                 ],
+                               ],
+                             ),
+                           ),
+                         ),
+                     ],
+                   );
+                 },
+               ),
+               if (field.hasError)
+                 Padding(
+                   padding: const EdgeInsets.only(left: 12, top: 6),
+                   child: Text(
+                     field.errorText!,
+                     style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.error),
+                   ),
+                 ),
+             ],
+           );
+         },
+       );
 }
 
 class _TypeTile extends StatelessWidget {
@@ -75,8 +85,8 @@ class _TypeTile extends StatelessWidget {
     final borderColor = selected
         ? type.color
         : hasError
-            ? scheme.error
-            : scheme.outlineVariant;
+        ? scheme.error
+        : scheme.outlineVariant;
 
     return Semantics(
       button: true,
