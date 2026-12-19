@@ -98,7 +98,7 @@ class _SubjectDetailView extends StatelessWidget {
               MaterialPageRoute(builder: (_) => MistakeListScreen(subjectId: subject.id, title: subject.name)),
             ),
             icon: const Icon(Icons.list_alt),
-            label: Text('View ${summary.mistakeCount} mistakes'),
+            label: Text(summary.mistakeCount == 1 ? 'View 1 mistake' : 'View ${summary.mistakeCount} mistakes'),
           ),
           const SizedBox(height: 24),
           Row(
@@ -222,7 +222,7 @@ class _TopicTile extends StatelessWidget {
     return ListTile(
       leading: const Icon(Icons.label_outline),
       title: Text(topic.topic.name),
-      subtitle: Text('${topic.mistakeCount} mistakes'),
+      subtitle: Text(topic.mistakeCount == 1 ? '1 mistake' : '${topic.mistakeCount} mistakes'),
       onTap: () => Navigator.of(context).push(
         MaterialPageRoute(
           builder: (_) => MistakeListScreen(

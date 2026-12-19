@@ -84,6 +84,7 @@ class _SyncSheet extends StatelessWidget {
       SyncStatus.syncing => 'Syncing…',
       SyncStatus.offline => 'Offline',
       SyncStatus.error => 'Sync failed',
+      SyncStatus.idle when sync.issueCount > 0 => 'Needs attention',
       SyncStatus.idle when sync.pendingCount > 0 => 'Changes waiting to sync',
       SyncStatus.idle => 'Up to date',
     };
