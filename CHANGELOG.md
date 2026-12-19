@@ -2,6 +2,13 @@
 
 All notable changes to this project are listed here. Versions follow [Semantic Versioning](https://semver.org/).
 
+## [1.0.1] – 2026-12-20
+### Fixed
+- Sync issues: the "Keep mine" button was not shown on conflicts. The theme's full-width button size has no width limit inside a row, so the button could not be laid out.
+- The sync sheet said "Up to date" while a conflict was waiting. It now says "Needs attention".
+- Wording: "1 review", "1 mistake" and "View 1 mistake" instead of plural forms.
+- Mistake form: the mistake-type tiles in each row now have the same height, so they line up.
+
 ## [1.0.0] – 2026-12-15
 First release of the Flutter app, with the API deployed on Render and MongoDB Atlas.
 
