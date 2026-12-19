@@ -150,7 +150,12 @@ class _ConflictCard extends StatelessWidget {
               children: [
                 TextButton(onPressed: busy ? null : () => vm.useServer(conflict), child: const Text('Use server')),
                 const SizedBox(width: 8),
-                FilledButton(onPressed: busy ? null : () => vm.keepLocal(conflict), child: const Text('Keep mine')),
+                // The theme's full-width minimum size has no width limit inside a Row.
+                FilledButton(
+                  style: FilledButton.styleFrom(minimumSize: const Size(0, 40)),
+                  onPressed: busy ? null : () => vm.keepLocal(conflict),
+                  child: const Text('Keep mine'),
+                ),
               ],
             ),
           ],
