@@ -230,7 +230,7 @@ class _ScheduleCard extends StatelessWidget {
                   style: theme.textTheme.titleMedium,
                 ),
                 const Spacer(),
-                Text('${mistake.reviewCount} reviews', style: theme.textTheme.bodySmall),
+                Text(mistake.reviewCount == 1 ? '1 review' : '${mistake.reviewCount} reviews', style: theme.textTheme.bodySmall),
               ],
             ),
             const SizedBox(height: 14),
